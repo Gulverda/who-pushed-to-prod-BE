@@ -4,7 +4,6 @@ Authoritative server for Who Pushed to Prod? Node.js 20.19 or newer, TypeScript,
 
 ## Start it
 
-    cd server
     npm install
     npm run dev        # builds, then listens on port 8787
 
@@ -27,6 +26,8 @@ With the server running:
     npm run loadtest -- --clients 10 --rooms 2 --seconds 20    # more than 24 players needs MAX_CONNECTIONS_PER_IP
     npm run lag -- --listen 8790 --target 8787 --delay 40 --jitter 30     # play through port 8790 to feel a bad network
 
+Against the public server: `npm run loadtest -- --url wss://name.onrender.com`
+
 ## Where things are
 
     src/config         settings from the environment
@@ -38,6 +39,10 @@ With the server running:
     data               the game's map. Run `npm run sync-map` after changing it; a test checks that they match
 
 ## Put it on the internet
-Run it behind a proxy that ends TLS (Caddy, nginx) and forwards `/ws` and `/health`. Set `TRUST_PROXY=true` there, and only there.
-Players then enter `https://your.domain` as the server address. This setup has not been tested yet.
-# who-pushed-to-prod-BE
+The host must end TLS and forward `/ws` and `/health`. Players then use `https://your.domain` as the server address.
+
+On Render: New, Blueprint, choose this repository. `render.yaml` in the root holds every setting (free plan, Frankfurt).
+The free plan sleeps after 15 minutes without players and needs about a minute to wake. A restart or deploy ends running rooms.
+
+Limits count per player address, so the server must know it. Set `CLIENT_IP_HEADER=cf-connecting-ip` on Render. Behind your
+own Caddy or nginx set `TRUST_PROXY=true` instead. Without either, everyone behind the proxy shares one limit of 24.

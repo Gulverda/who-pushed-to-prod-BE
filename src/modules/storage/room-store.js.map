@@ -1,1 +1,0 @@
-{"version":3,"file":"room-store.js","sources":["../../../../src/modules/storage/room-store.ts"],"names":[],"mappings":"AAWA,uEAAuE;AACvE,MAAM,OAAO,OAAO;IACT,IAAI,GAAG,aAAa,CAAC;IAC9B,KAAK,CAAC,IAAI,KAAmB,CAAC;IAC9B,KAAK,CAAC,MAAM,KAAmB,CAAC;IAChC,KAAK,CAAC,OAAO;QACX,OAAO,EAAE,CAAC;IACZ,CAAC;IACD,KAAK,CAAC,KAAK,KAAmB,CAAC;CAChC"}

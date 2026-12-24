@@ -1,0 +1,18 @@
+# Render reads this when the repository is added as a Blueprint: the multiplayer server on the free plan.
+services:
+  - type: web
+    name: who-pushed-to-prod
+    runtime: node
+    plan: free
+    region: frankfurt
+    # TypeScript is a development dependency, and Render sets NODE_ENV=production.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    # Every deploy ends the running rooms.
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip

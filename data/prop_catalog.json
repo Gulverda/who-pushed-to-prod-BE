@@ -1,0 +1,561 @@
+{
+ "arcade": {
+  "glow": true,
+  "h": 126,
+  "layer": "object",
+  "size": [
+   60,
+   34
+  ],
+  "w": 64
+ },
+ "badge_reader": {
+  "glow": true,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 24
+ },
+ "beanbag": {
+  "glow": false,
+  "h": 48,
+  "layer": "object",
+  "size": [
+   52,
+   26
+  ],
+  "w": 64
+ },
+ "bench": {
+  "glow": false,
+  "h": 44,
+  "layer": "object",
+  "size": [
+   106,
+   24
+  ],
+  "w": 112
+ },
+ "bin": {
+  "glow": false,
+  "h": 36,
+  "layer": "object",
+  "size": [
+   22,
+   14
+  ],
+  "w": 32
+ },
+ "bookshelf": {
+  "glow": false,
+  "h": 124,
+  "layer": "object",
+  "size": [
+   100,
+   26
+  ],
+  "w": 104
+ },
+ "boxes": {
+  "glow": false,
+  "h": 72,
+  "layer": "object",
+  "size": [
+   62,
+   28
+  ],
+  "w": 72
+ },
+ "bug_tank": {
+  "glow": false,
+  "h": 104,
+  "layer": "object",
+  "size": [
+   76,
+   30
+  ],
+  "w": 80
+ },
+ "cafe_table": {
+  "glow": false,
+  "h": 62,
+  "layer": "object",
+  "size": [
+   72,
+   30
+  ],
+  "w": 88
+ },
+ "cctv_wall": {
+  "glow": true,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 208
+ },
+ "chair_amber_back": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "chair_amber_front": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "chair_blue_back": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "chair_blue_front": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "chair_green_back": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "chair_green_front": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "chair_red_back": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "chair_red_front": {
+  "glow": false,
+  "h": 54,
+  "layer": "object",
+  "size": [
+   26,
+   14
+  ],
+  "w": 40
+ },
+ "clock": {
+  "glow": false,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 36
+ },
+ "console_noc": {
+  "glow": true,
+  "h": 104,
+  "layer": "object",
+  "size": [
+   200,
+   44
+  ],
+  "w": 208
+ },
+ "cooling_unit": {
+  "glow": true,
+  "h": 112,
+  "layer": "object",
+  "size": [
+   92,
+   30
+  ],
+  "w": 96
+ },
+ "couch_red": {
+  "glow": false,
+  "h": 62,
+  "layer": "object",
+  "size": [
+   132,
+   34
+  ],
+  "w": 136
+ },
+ "couch_teal": {
+  "glow": false,
+  "h": 62,
+  "layer": "object",
+  "size": [
+   132,
+   34
+  ],
+  "w": 136
+ },
+ "db_terminal": {
+  "glow": true,
+  "h": 108,
+  "layer": "object",
+  "size": [
+   70,
+   28
+  ],
+  "w": 76
+ },
+ "desk_a": {
+  "glow": true,
+  "h": 100,
+  "layer": "object",
+  "size": [
+   124,
+   44
+  ],
+  "w": 128
+ },
+ "desk_b": {
+  "glow": true,
+  "h": 104,
+  "layer": "object",
+  "size": [
+   124,
+   44
+  ],
+  "w": 128
+ },
+ "desk_c": {
+  "glow": true,
+  "h": 100,
+  "layer": "object",
+  "size": [
+   124,
+   44
+  ],
+  "w": 128
+ },
+ "desk_cctv": {
+  "glow": true,
+  "h": 108,
+  "layer": "object",
+  "size": [
+   154,
+   42
+  ],
+  "w": 160
+ },
+ "desk_ceo": {
+  "glow": false,
+  "h": 92,
+  "layer": "object",
+  "size": [
+   170,
+   50
+  ],
+  "w": 176
+ },
+ "device_shelf": {
+  "glow": true,
+  "h": 108,
+  "layer": "object",
+  "size": [
+   108,
+   26
+  ],
+  "w": 112
+ },
+ "emergency_button": {
+  "glow": true,
+  "h": 80,
+  "layer": "object",
+  "size": [
+   44,
+   24
+  ],
+  "w": 56
+ },
+ "fridge": {
+  "glow": false,
+  "h": 124,
+  "layer": "object",
+  "size": [
+   58,
+   28
+  ],
+  "w": 60
+ },
+ "hazard_zone": {
+  "glow": false,
+  "h": 96,
+  "layer": "floor",
+  "size": null,
+  "w": 160
+ },
+ "kanban": {
+  "glow": false,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 128
+ },
+ "kitchen_counter": {
+  "glow": true,
+  "h": 104,
+  "layer": "object",
+  "size": [
+   226,
+   40
+  ],
+  "w": 232
+ },
+ "light_switch": {
+  "glow": true,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 24
+ },
+ "meeting_table": {
+  "glow": true,
+  "h": 128,
+  "layer": "object",
+  "size": [
+   320,
+   72
+  ],
+  "w": 336
+ },
+ "neon_logo": {
+  "glow": true,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 176
+ },
+ "noc_wall": {
+  "glow": true,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 336
+ },
+ "pingpong": {
+  "glow": false,
+  "h": 92,
+  "layer": "object",
+  "size": [
+   176,
+   58
+  ],
+  "w": 184
+ },
+ "pipeline_terminal": {
+  "glow": true,
+  "h": 108,
+  "layer": "object",
+  "size": [
+   84,
+   28
+  ],
+  "w": 92
+ },
+ "plant_big": {
+  "glow": false,
+  "h": 112,
+  "layer": "object",
+  "size": [
+   30,
+   20
+  ],
+  "w": 64
+ },
+ "plant_small": {
+  "glow": false,
+  "h": 62,
+  "layer": "object",
+  "size": [
+   24,
+   16
+  ],
+  "w": 44
+ },
+ "poster_duck": {
+  "glow": false,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 44
+ },
+ "poster_friday": {
+  "glow": false,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 44
+ },
+ "poster_ship": {
+  "glow": false,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 44
+ },
+ "printer": {
+  "glow": true,
+  "h": 68,
+  "layer": "object",
+  "size": [
+   66,
+   32
+  ],
+  "w": 72
+ },
+ "rack_a": {
+  "glow": true,
+  "h": 116,
+  "layer": "object",
+  "size": [
+   62,
+   28
+  ],
+  "w": 64
+ },
+ "rack_b": {
+  "glow": true,
+  "h": 116,
+  "layer": "object",
+  "size": [
+   62,
+   28
+  ],
+  "w": 64
+ },
+ "robot_arm": {
+  "glow": true,
+  "h": 112,
+  "layer": "object",
+  "size": [
+   64,
+   32
+  ],
+  "w": 88
+ },
+ "rug_ceo": {
+  "glow": false,
+  "h": 176,
+  "layer": "floor",
+  "size": null,
+  "w": 304
+ },
+ "rug_long": {
+  "glow": false,
+  "h": 128,
+  "layer": "floor",
+  "size": null,
+  "w": 288
+ },
+ "rug_round": {
+  "glow": false,
+  "h": 136,
+  "layer": "floor",
+  "size": null,
+  "w": 224
+ },
+ "server_console": {
+  "glow": true,
+  "h": 96,
+  "layer": "object",
+  "size": [
+   70,
+   28
+  ],
+  "w": 76
+ },
+ "test_bench": {
+  "glow": true,
+  "h": 96,
+  "layer": "object",
+  "size": [
+   162,
+   44
+  ],
+  "w": 168
+ },
+ "trophy_case": {
+  "glow": false,
+  "h": 108,
+  "layer": "object",
+  "size": [
+   76,
+   26
+  ],
+  "w": 80
+ },
+ "tv": {
+  "glow": true,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 136
+ },
+ "vending": {
+  "glow": true,
+  "h": 126,
+  "layer": "object",
+  "size": [
+   68,
+   28
+  ],
+  "w": 72
+ },
+ "water_cooler": {
+  "glow": false,
+  "h": 96,
+  "layer": "object",
+  "size": [
+   34,
+   22
+  ],
+  "w": 40
+ },
+ "whiteboard": {
+  "glow": false,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 128
+ },
+ "window": {
+  "glow": true,
+  "h": 64,
+  "layer": "wall",
+  "size": null,
+  "w": 112
+ }
+}

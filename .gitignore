@@ -1,0 +1,26 @@
+# Godot
+.godot/
+build/
+builds/
+
+# Server (Node.js)
+node_modules/
+dist/
+npm-debug.log*
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python tools
+__pycache__/
+
+# macOS, Windows, editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Packaged builds
+*.zip

@@ -21,8 +21,9 @@ test("losing the connection is visible, and the same player can come back", asyn
 });
 
 test("reconnecting during a match gives back the position", async () => {
-  const [host, guest] = (await fillRoom(port, 2)) as [TestClient, TestClient];
-  await startMatch([host, guest]);
+  const everyone = await fillRoom(port, 4);
+  const [host, guest] = everyone as [TestClient, TestClient];
+  await startMatch(everyone);
   const start = must(must(guest.match).players.find((p) => p.id === guest.you));
   guest.send("PLAYER_MOVEMENT", { tick: 3, epoch: 0, x: start.x - 10, y: start.y });
   await host.next("PLAYER_MOVEMENT_UPDATED");

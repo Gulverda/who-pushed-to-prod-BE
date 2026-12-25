@@ -1,5 +1,6 @@
 import { WebSocket } from "ws";
 import { PROTOCOL_VERSION, type ClientMessageType, type MatchSnapshot, type ServerMessages, type ServerMessageType } from "../src/networking/protocol.js";
+import type { PrivateState } from "../src/shared/match-types.js";
 import type { PublicRoom } from "../src/shared/room-types.js";
 
 export interface Received {
@@ -14,6 +15,11 @@ export class TestClient {
   room: PublicRoom | null = null;
   match: MatchSnapshot | null = null;
   you = 0;
+  /** What the server told this player about themselves in the running match. */
+  me: PrivateState | null = null;
+  /** Every message as it arrived, for checks on what may never be sent. */
+  readonly transcript: string[] = [];
+  keepTranscript = false;
   epoch = 0;
   token = "";
   closeCode = 0;
@@ -34,6 +40,7 @@ export class TestClient {
     socket.on("message", (data) => {
       const text = data.toString();
       this.bytesReceived += text.length;
+      if (this.keepTranscript) this.transcript.push(text);
       this.accept(JSON.parse(text) as Received);
     });
   }
@@ -58,9 +65,10 @@ export class TestClient {
   }
 
   private accept(message: Received): void {
-    const payload = message.payload as { room?: PublicRoom; you?: number; epoch?: number };
+    const payload = message.payload as { room?: PublicRoom; you?: number | PrivateState | null; epoch?: number };
     if (payload.room) this.room = payload.room;
-    if (payload.you) this.you = payload.you;
+    if (typeof payload.you === "number") this.you = payload.you;
+    else if (payload.you !== undefined) this.me = payload.you;
     if (message.type === "MATCH_STARTING") this.match = message.payload;
     if (payload.epoch !== undefined) this.epoch = payload.epoch;
     this.onMessage?.(message);

@@ -1,0 +1,41 @@
+{
+  "systems": [
+    {"id": "server", "ability": "malware", "name": "Servers", "critical": true, "seconds": 75,
+     "menu": "Servers", "menu_hint": "Critical. Ends the match if nobody repairs it.",
+     "alert": "Servers infected", "effect": "Half the lights and the CI/CD terminals are out. Repair this first!",
+     "restored": "Servers are back up.", "expired": "The servers cleaned themselves up.",
+     "offline_message": "The servers are down. Restart them in the Server Room.",
+     "repair_task": "repair_server", "takes_offline": ["cicd_terminal"],
+     "props": ["rack_a", "rack_b", "server_console", "pipeline_terminal"], "smoke": true, "dims_lights": true},
+    {"id": "database", "ability": "malware", "name": "Database", "critical": false, "seconds": 80,
+     "menu": "Database", "menu_hint": "The access log becomes unreadable.",
+     "alert": "Malware in the database", "effect": "Database terminals are blocked and the access log is unreadable.",
+     "restored": "Database cleaned.", "expired": "The database scan finished by itself.",
+     "offline_message": "The database is infected. Repair it at a database terminal.",
+     "repair_task": "repair_database", "takes_offline": [],
+     "props": ["db_terminal"], "smoke": true, "dims_lights": false},
+    {"id": "network", "ability": "malware", "name": "Network", "critical": false, "seconds": 80,
+     "menu": "Network", "menu_hint": "Developer computers and cameras go dark.",
+     "alert": "Malware on the network", "effect": "Developer computers and security cameras are offline.",
+     "restored": "Network reconnected.", "expired": "The network recovered by itself.",
+     "offline_message": "The network is down. Reconnect it in the NOC or Security Room.",
+     "repair_task": "repair_network", "takes_offline": ["dev_computer"],
+     "props": ["console_noc", "noc_wall", "cctv_wall", "desk_cctv", "desk_a", "desk_b", "desk_c", "tv"], "smoke": false, "dims_lights": false},
+    {"id": "cicd", "ability": "cicd", "name": "CI/CD pipeline", "critical": false, "seconds": 70,
+     "menu": "CI/CD pipeline", "menu_hint": "Nobody can ship until it is restored.",
+     "alert": "Deployment pipeline broken", "effect": "No pipeline task can be finished until it is restored.",
+     "restored": "The pipeline is green again.", "expired": "The pipeline restarted by itself.",
+     "offline_message": "The pipeline is broken. Restore it at a CI/CD terminal.",
+     "repair_task": "repair_pipeline", "takes_offline": [],
+     "props": ["pipeline_terminal"], "smoke": true, "dims_lights": false}
+  ],
+  "lockdowns": [
+    {"id": "lock_server", "menu": "Server Room and NOC", "name": "Server Room and NOC", "doors": ["door_server", "door_noc"]},
+    {"id": "lock_security", "menu": "Security Room", "name": "Security Room", "doors": ["door_security"]},
+    {"id": "lock_lab", "menu": "Testing Laboratory", "name": "Testing Laboratory", "doors": ["door_lab_north", "door_lab_east"]},
+    {"id": "lock_dev", "menu": "Development Room", "name": "Development Room", "doors": ["door_dev_north", "door_dev_south", "door_dev_west", "door_dev_east"]},
+    {"id": "lock_ceo", "menu": "CEO Office", "name": "CEO Office", "doors": ["door_ceo"]},
+    {"id": "lock_social", "menu": "Break and Meeting Rooms", "name": "Break and Meeting Rooms", "doors": ["door_break", "door_meeting"]}
+  ],
+  "lockdown_seconds": 18
+}

@@ -7,7 +7,7 @@ const { app, port } = await startServer({ RESULTS_MS: "300", LOAD_TIMEOUT_MS: "6
 
 test("the server answers on its own", async () => {
   const response = await fetch(`http://127.0.0.1:${port}/health`);
-  assert.deepEqual(await response.json(), { status: "ok", protocol: 1 });
+  assert.deepEqual(await response.json(), { status: "ok", protocol: 2 });
 });
 
 test("create, join, and see each other's names and colours", async () => {
@@ -111,15 +111,15 @@ test("the whole life of a match, twice in the same room", async () => {
     assert.equal(await must(guest).rejected("PLAYER_READY"), "WRONG_STATE");
     must(host).send("END_MATCH");
     await must(guest).next("MATCH_ENDED");
-    await must(guest).roomWhere((r) => r.state === "FINISHED");
+    await must(guest).roomWhere((r) => r.state === "GAME_OVER");
     const back = await must(guest).roomWhere((r) => r.state === "LOBBY");
     assert.ok(back.players.every((p) => !p.ready), "ready is reset");
   }
 });
 
 test("a client that never loads the map cannot hold up the others", async () => {
-  const [host, guest] = await fillRoom(port, 2);
-  must(guest).send("PLAYER_READY");
+  const [host, ...guests] = await fillRoom(port, 4);
+  for (const guest of guests) guest.send("PLAYER_READY");
   await must(host).roomWhere((r) => r.startBlocker === "");
   must(host).send("START_MATCH");
   await must(host).next("MATCH_STARTING");

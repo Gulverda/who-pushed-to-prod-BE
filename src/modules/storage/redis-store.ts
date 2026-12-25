@@ -4,7 +4,7 @@ import type { StoredRoom } from "../rooms/room.js";
 import type { RoomStore } from "./room-store.js";
 
 /** Raise when StoredRoom changes shape. Rooms saved by an older server are then ignored. */
-const FORMAT = 1;
+const FORMAT = 2;
 /** Rooms are saved again at least every few minutes, so this only cleans up after a crash. */
 const TTL_SECONDS = 15 * 60;
 

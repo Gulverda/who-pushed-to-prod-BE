@@ -16,9 +16,9 @@ import { must } from "./helpers.js";
 const map = OfficeMap.load(DATA_FOLDER);
 const spawn = must(map.spawns[0]);
 
-test("the server's map is the same as the game's", { skip: !existsSync(new URL("../../resources/maps/", DATA_FOLDER)) && "no Godot project here" }, () => {
-  for (const file of ["hq_office.json", "prop_catalog.json"]) {
-    assert.equal(readFileSync(new URL(file, DATA_FOLDER), "utf8"), readFileSync(new URL(`../../resources/maps/${file}`, DATA_FOLDER), "utf8"), "run npm run sync-map");
+test("the server's data is the same as the game's", { skip: !existsSync(new URL("../../resources/maps/", DATA_FOLDER)) && "no Godot project here" }, () => {
+  for (const file of ["maps/hq_office.json", "maps/prop_catalog.json", "tasks/tasks.json", "tasks/bug_snippets.json", "tasks/database_tables.json", "configuration/sabotage.json"]) {
+    assert.equal(readFileSync(new URL(must(file.split("/")[1]), DATA_FOLDER), "utf8"), readFileSync(new URL(`../../resources/${file}`, DATA_FOLDER), "utf8"), "run npm run sync-map");
   }
 });
 
@@ -60,9 +60,14 @@ test("nicknames are cleaned and made unique", () => {
 });
 
 test("only the listed room changes are legal", () => {
-  const states: RoomState[] = ["WAITING_FOR_PLAYERS", "LOBBY", "STARTING", "IN_GAME", "FINISHED"];
+  const states: RoomState[] = ["WAITING_FOR_PLAYERS", "LOBBY", "STARTING", "ROLE_ASSIGNMENT", "IN_GAME", "EMERGENCY_MEETING", "VOTING", "ELIMINATION", "GAME_OVER"];
   const legal = states.flatMap((a) => states.filter((b) => canChange(a, b)).map((b) => `${a}>${b}`));
-  assert.deepEqual(legal, ["WAITING_FOR_PLAYERS>LOBBY", "LOBBY>WAITING_FOR_PLAYERS", "LOBBY>STARTING", "STARTING>IN_GAME", "IN_GAME>FINISHED", "FINISHED>LOBBY"]);
+  assert.deepEqual(legal, [
+    "WAITING_FOR_PLAYERS>LOBBY", "LOBBY>WAITING_FOR_PLAYERS", "LOBBY>STARTING", "STARTING>LOBBY", "STARTING>ROLE_ASSIGNMENT",
+    "ROLE_ASSIGNMENT>IN_GAME", "ROLE_ASSIGNMENT>GAME_OVER", "IN_GAME>EMERGENCY_MEETING", "IN_GAME>GAME_OVER",
+    "EMERGENCY_MEETING>VOTING", "EMERGENCY_MEETING>GAME_OVER", "VOTING>ELIMINATION", "VOTING>GAME_OVER",
+    "ELIMINATION>IN_GAME", "ELIMINATION>GAME_OVER", "GAME_OVER>LOBBY",
+  ]);
 });
 
 test("messages are checked strictly", () => {

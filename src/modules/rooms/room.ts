@@ -1,12 +1,16 @@
+import { withChanges } from "../../shared/match-settings.js";
 import { encode, type ClientPayload, type ServerMessages, type ServerMessageType } from "../../networking/protocol.js";
 import { RequestError } from "../../shared/errors.js";
 import type { LeaveReason, PublicPlayer, PublicRoom, RoomSettings, RoomState, StartBlocker } from "../../shared/room-types.js";
 import type { Logger } from "../../utils/logger.js";
+import type { GameData } from "../matches/game-data.js";
+import { MatchActions } from "../matches/match-actions.js";
+import { MatchFlow, type PhaseTimings, type StoredFlow } from "../matches/match-flow.js";
+import type { MatchHost } from "../matches/match-host.js";
 import { Match, type StoredMatch } from "../matches/match.js";
-import type { OfficeMap } from "../matches/office-map.js";
 import { cleanLook, freeColor, uniqueNickname } from "../players/identity.js";
 import type { Session } from "../players/session.js";
-import { canChange } from "./room-lifecycle.js";
+import { canChange, isPlaying } from "./room-lifecycle.js";
 
 interface Member {
   id: number;
@@ -14,10 +18,16 @@ interface Member {
   ready: boolean;
 }
 
-export interface RoomTimings {
+export interface RoomTimings extends PhaseTimings {
   graceMs: number;
   loadTimeoutMs: number;
-  resultsMs: number;
+}
+
+/** One match with the parts that drive it. Always created and dropped together. */
+export interface RunningMatch {
+  match: Match;
+  flow: MatchFlow;
+  actions: MatchActions;
 }
 
 export interface StoredRoom {
@@ -28,7 +38,7 @@ export interface StoredRoom {
   settings: RoomSettings;
   banned: string[];
   members: { id: number; tokenHash: string; nickname: string; look: PublicPlayer["look"]; ready: boolean }[];
-  match: StoredMatch | null;
+  match: { state: StoredMatch; flow: StoredFlow } | null;
 }
 
 /** One group of players: who is in it, who leads it and which part of a match it is in. */
@@ -38,20 +48,37 @@ export class Room {
   dirty = true;
   private readonly members = new Map<number, Member>();
   private readonly banned = new Set<string>();
-  private match: Match | null = null;
+  /** Null in the lobby. */
+  running: RunningMatch | null = null;
   private hostId = 0;
   private nextId = 1;
   private revision = 0;
-  /** When the current STARTING or FINISHED state ends by itself. */
-  private deadline = 0;
+  /** When STARTING stops waiting for slow clients. */
+  private loadDeadline = 0;
+  private readonly host: MatchHost;
 
   constructor(
     readonly code: string,
     private settings: RoomSettings,
-    private readonly map: OfficeMap,
+    private readonly data: GameData,
+    private readonly lowestMinPlayers: number,
     private readonly timings: RoomTimings,
     private readonly log: Logger,
-  ) {}
+  ) {
+    const room = this;
+    this.host = {
+      get state() {
+        return room.state;
+      },
+      enter: (state) => {
+        this.changeState(state);
+        this.announce();
+      },
+      send: (id, type, payload, replyTo) => this.members.get(id)?.session.send(type, payload, replyTo),
+      broadcast: (type, payload, exceptId) => this.broadcast(type, payload, exceptId),
+      isConnected: (id) => this.members.get(id)?.session.connected === true,
+    };
+  }
 
   // ---- reading ----
 
@@ -138,13 +165,13 @@ export class Room {
     member.session.roomCode = "";
     member.session.memberId = 0;
     this.members.delete(memberId);
-    this.match?.remove(memberId);
     this.dirty = true;
     if (this.isEmpty) return;
     this.broadcast("PLAYER_LEFT", { playerId: memberId, nickname: member.session.nickname, reason });
     this.ensureHost();
     this.refreshLobbyState();
     this.announce();
+    this.running?.flow.playerLeft(memberId);
   }
 
   kick(byId: number, targetId: number): void {
@@ -166,10 +193,12 @@ export class Room {
     if (!member) return;
     member.session.send("ROOM_JOINED", { you: memberId, room: this.toPublic() });
     this.connectionChanged(memberId, true);
-    if (this.match && (this.state === "STARTING" || this.state === "IN_GAME")) {
-      this.match.resync(memberId);
-      member.session.send("MATCH_STARTING", this.match.snapshotFor(memberId, this.state === "IN_GAME"));
-    }
+    if (!this.running) return;
+    const { match, flow } = this.running;
+    match.resync(memberId);
+    member.session.send("MATCH_STARTING", flow.snapshotFor(memberId));
+    const result = flow.result();
+    if (result) member.session.send("MATCH_ENDED", result);
   }
 
   private connectionChanged(memberId: number, connected: boolean): void {
@@ -218,9 +247,10 @@ export class Room {
   updateSettings(memberId: number, wanted: ClientPayload<"UPDATE_ROOM_SETTINGS">): void {
     this.requireHost(memberId);
     this.lobbyMember(memberId);
-    if (wanted.minPlayers > wanted.maxPlayers) throw new RequestError("INVALID_SETTINGS", "The minimum cannot be higher than the maximum.");
-    if (wanted.maxPlayers < this.members.size) throw new RequestError("INVALID_SETTINGS", "More players than that are already here.");
-    this.settings = { maxPlayers: wanted.maxPlayers, minPlayers: wanted.minPlayers };
+    const settings = withChanges(this.settings, wanted);
+    checkPlayerLimits(settings, this.lowestMinPlayers);
+    if (settings.maxPlayers < this.members.size) throw new RequestError("INVALID_SETTINGS", "More players than that are already here.");
+    this.settings = settings;
     this.refreshLobbyState();
     this.announce();
   }
@@ -252,81 +282,86 @@ export class Room {
     if (blocker === "NOT_ENOUGH_PLAYERS") throw new RequestError(blocker, `At least ${this.settings.minPlayers} players are needed.`);
     if (blocker === "PLAYERS_NOT_READY") throw new RequestError(blocker, "Not everyone is ready.");
     if (blocker === "MATCH_RUNNING") throw new RequestError("WRONG_STATE", "The match is already running.");
-    this.match = Match.create(this.map, [...this.members.values()].map((m) => ({ id: m.id, nickname: m.session.nickname })), now);
-    this.deadline = now + this.timings.loadTimeoutMs;
+    const { maxPlayers: _max, minPlayers: _min, ...rules } = this.settings;
+    const members = [...this.members.values()].map((m) => ({ id: m.id, nickname: m.session.nickname, look: m.session.look }));
+    const { flow } = this.run(Match.create(this.data, rules, members, now));
+    this.loadDeadline = now + this.timings.loadTimeoutMs;
     this.changeState("STARTING");
     this.announce();
-    for (const member of this.members.values()) member.session.send("MATCH_STARTING", this.match.snapshotFor(member.id, false));
+    for (const member of this.members.values()) member.session.send("MATCH_STARTING", flow.snapshotFor(member.id));
+  }
+
+  private run(match: Match): RunningMatch {
+    const flow = new MatchFlow(match, this.host, this.timings);
+    this.running = { match, flow, actions: new MatchActions(match, flow, this.host) };
+    return this.running;
   }
 
   markLoaded(memberId: number, now: number): void {
-    if (!this.match || (this.state !== "STARTING" && this.state !== "IN_GAME")) return;
-    this.match.markLoaded(memberId);
-    if (this.state === "IN_GAME") {
-      this.members.get(memberId)?.session.send("MATCH_STARTED", { matchId: this.match.id });
-    } else {
-      this.beginWhenLoaded(now);
-    }
+    if (!this.running) return;
+    const { match } = this.running;
+    match.markLoaded(memberId);
+    if (this.state === "STARTING") this.beginWhenLoaded(now);
+    else if (this.state === "IN_GAME") this.members.get(memberId)?.session.send("MATCH_STARTED", { matchId: match.id });
   }
 
   private beginWhenLoaded(now: number): void {
-    if (!this.match || this.state !== "STARTING") return;
+    if (!this.running || this.state !== "STARTING") return;
+    if (this.members.size < this.settings.minPlayers) return this.returnToLobby();
+    const { match, flow } = this.running;
     const present = this.connectedMembers;
-    const waiting = present.some((m) => !this.match?.players.get(m.id)?.loaded);
-    if ((waiting || present.length === 0) && now < this.deadline) return;
-    this.match.startedAt = now;
-    this.changeState("IN_GAME");
-    this.announce();
-    this.broadcast("MATCH_STARTED", { matchId: this.match.id });
+    const waiting = present.some((m) => !match.players.get(m.id)?.loaded);
+    if ((waiting || present.length === 0) && now < this.loadDeadline) return;
+    flow.begin();
   }
 
   move(memberId: number, report: ClientPayload<"PLAYER_MOVEMENT">, now: number): void {
-    // Reports that were on their way when the match ended are normal, so they are not an error.
-    if (this.state !== "IN_GAME" || !this.match) return;
-    const outcome = this.match.move(memberId, report, now);
+    // Reports that were on their way when a meeting began are normal, so they are not an error.
+    if (this.state !== "IN_GAME" || !this.running) return;
+    const outcome = this.running.match.move(memberId, report, now);
     if (outcome.kind !== "corrected") return;
     this.log.debug({ room: this.code, player: memberId, verdict: outcome.verdict }, "movement corrected");
     this.members.get(memberId)?.session.send("PLAYER_POSITION_CORRECTED", { x: outcome.x, y: outcome.y, epoch: outcome.epoch });
   }
 
-  interact(memberId: number, objectId: string, replyTo: number, now: number): void {
-    if (this.state !== "IN_GAME" || !this.match) throw new RequestError("WRONG_STATE", "The match is not running.");
-    const result = this.match.interact(memberId, objectId, now);
-    if (result.kind === "nothing") return;
-    this.broadcast("PLAYER_INTERACTED", { playerId: memberId, objectId }, memberId);
-    if (result.kind === "panel") {
-      const { use, entries } = result;
-      this.members.get(memberId)?.session.send("INTERACTION_GRANTED", entries ? { objectId, use, entries } : { objectId, use }, replyTo);
-    } else {
-      this.broadcast("WORLD_OBJECT_CHANGED", { kind: result.kind, objectId: result.objectId, on: result.on });
-      this.dirty = true;
-    }
+  /** For requests that only make sense in a match. Whatever they change is worth saving. */
+  requireMatch(): RunningMatch {
+    if (!this.running || !isPlaying(this.state)) throw new RequestError("WRONG_STATE", "The match is not running.");
+    this.dirty = true;
+    return this.running;
   }
 
-  end(memberId: number, now: number): void {
+  end(memberId: number): void {
     this.requireHost(memberId);
-    if (this.state !== "IN_GAME" || !this.match) throw new RequestError("WRONG_STATE", "The match is not running.");
-    this.deadline = now + this.timings.resultsMs;
-    this.changeState("FINISHED");
-    this.announce();
-    this.broadcast("MATCH_ENDED", { matchId: this.match.id, durationMs: now - this.match.startedAt, returnToLobbyMs: this.timings.resultsMs });
+    this.requireMatch().flow.end({ winner: "nobody", reason: "HOST_ENDED" });
+  }
+
+  /** The host does not want to wait until the results close by themselves. */
+  skipResults(memberId: number): void {
+    this.requireHost(memberId);
+    if (this.state !== "GAME_OVER") throw new RequestError("WRONG_STATE", "The match is not over yet.");
+    this.returnToLobby();
   }
 
   private returnToLobby(): void {
-    this.match = null;
+    this.running = null;
     for (const member of this.members.values()) member.ready = false;
     this.changeState("LOBBY");
     this.refreshLobbyState();
     this.announce();
   }
 
-  /** Runs about 30 times a second: sends movement and lets timed states end. */
+  /** Runs about 30 times a second: sends movement and lets timed phases end. */
   tick(now: number): void {
-    if (this.state === "STARTING") this.beginWhenLoaded(now);
-    if (this.state === "FINISHED" && now >= this.deadline) this.returnToLobby();
-    const moves = this.match?.drainMoves() ?? [];
+    if (!this.running) return;
+    this.beginWhenLoaded(now);
+    const { match, flow } = this.running;
+    flow.tick(now);
+    if (flow.isOver) return this.returnToLobby();
+    // Timers run all the time, so a running match is saved with every sweep.
+    if (isPlaying(this.state)) this.dirty = true;
+    const moves = match.drainMoves();
     if (moves.length === 0) return;
-    this.dirty = true;
     for (const member of this.members.values()) {
       // Nobody needs their own movement back: they are told only when it was refused.
       const others = moves.filter((sample) => sample[0] !== member.id);
@@ -341,7 +376,7 @@ export class Room {
 
   // ---- saving ----
 
-  store(now: number): StoredRoom {
+  store(): StoredRoom {
     return {
       code: this.code,
       state: this.state,
@@ -350,7 +385,7 @@ export class Room {
       settings: this.settings,
       banned: [...this.banned],
       members: [...this.members.values()].map(({ id, ready, session: s }) => ({ id, ready, tokenHash: s.tokenHash, nickname: s.nickname, look: s.look })),
-      match: this.match?.store(now) ?? null,
+      match: this.running && { state: this.running.match.store(), flow: this.running.flow.store() },
     };
   }
 
@@ -364,8 +399,13 @@ export class Room {
       const session = sessions.get(id);
       if (session) this.members.set(id, { id, session, ready: false });
     }
-    this.match = data.match ? Match.restore(this.map, data.match, now) : null;
-    this.deadline = now + (this.state === "FINISHED" ? this.timings.resultsMs : this.timings.loadTimeoutMs);
+    if (data.match) this.run(Match.restore(this.data, data.match.state, now)).flow.restore(data.match.flow);
+    this.loadDeadline = now + this.timings.loadTimeoutMs;
     if (this.inLobby) this.state = "WAITING_FOR_PLAYERS";
   }
+}
+
+export function checkPlayerLimits({ minPlayers, maxPlayers }: RoomSettings, lowest: number): void {
+  if (minPlayers > maxPlayers) throw new RequestError("INVALID_SETTINGS", "The minimum cannot be higher than the maximum.");
+  if (minPlayers < lowest) throw new RequestError("INVALID_SETTINGS", `A match needs at least ${lowest} players.`);
 }

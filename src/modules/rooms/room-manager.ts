@@ -1,11 +1,13 @@
 import type { Config } from "../../config/config.js";
 import { RequestError } from "../../shared/errors.js";
 import type { Logger } from "../../utils/logger.js";
-import type { OfficeMap } from "../matches/office-map.js";
+import { DEFAULT_MATCH_SETTINGS, withChanges } from "../../shared/match-settings.js";
+import type { ClientPayload } from "../../networking/protocol.js";
+import type { GameData } from "../matches/game-data.js";
 import { Session, type SessionRegistry } from "../players/session.js";
 import type { RoomStore } from "../storage/room-store.js";
 import { normalizeCode, uniqueCode } from "./room-code.js";
-import { Room, type RoomTimings } from "./room.js";
+import { checkPlayerLimits, Room, type RoomTimings } from "./room.js";
 
 const RESAVE_MS = 5 * 60_000;
 
@@ -18,12 +20,12 @@ export class RoomManager {
 
   constructor(
     private readonly config: Config,
-    private readonly map: OfficeMap,
+    private readonly data: GameData,
     private readonly sessions: SessionRegistry,
     private readonly store: RoomStore,
     private readonly log: Logger,
   ) {
-    this.timings = { graceMs: config.RECONNECT_GRACE_SECONDS * 1000, loadTimeoutMs: config.LOAD_TIMEOUT_MS, resultsMs: config.RESULTS_MS };
+    this.timings = { graceMs: config.RECONNECT_GRACE_SECONDS * 1000, loadTimeoutMs: config.LOAD_TIMEOUT_MS, revealMs: config.ROLE_REVEAL_MS, voteResultMs: config.VOTE_RESULT_MS, resultsMs: config.RESULTS_MS };
   }
 
   get count(): number {
@@ -34,19 +36,24 @@ export class RoomManager {
     return this.rooms.get(session.roomCode) ?? null;
   }
 
+  /** Only tests look rooms up by code. */
+  find(code: string): Room | null {
+    return this.rooms.get(code) ?? null;
+  }
+
   requireRoom(session: Session): Room {
     const room = this.roomOf(session);
     if (!room) throw new RequestError("NOT_IN_ROOM", "You are not in a room.");
     return room;
   }
 
-  create(session: Session, wanted: { maxPlayers?: number | undefined; minPlayers?: number | undefined }, replyTo: number): void {
+  create(session: Session, wanted: ClientPayload<"CREATE_ROOM">, replyTo: number): void {
     this.requireNoRoom(session);
-    const maxPlayers = wanted.maxPlayers ?? this.config.DEFAULT_MAX_PLAYERS;
-    const minPlayers = wanted.minPlayers ?? Math.min(this.config.DEFAULT_MIN_PLAYERS, maxPlayers);
-    if (minPlayers > maxPlayers) throw new RequestError("INVALID_SETTINGS", "The minimum cannot be higher than the maximum.");
+    const { DEFAULT_MAX_PLAYERS: maxPlayers, DEFAULT_MIN_PLAYERS: minPlayers, LOWEST_MIN_PLAYERS: lowest } = this.config;
+    const settings = withChanges({ ...DEFAULT_MATCH_SETTINGS, maxPlayers, minPlayers }, wanted);
+    checkPlayerLimits(settings, lowest);
     const code = uniqueCode((c) => this.rooms.has(c));
-    const room = new Room(code, { maxPlayers, minPlayers }, this.map, this.timings, this.log);
+    const room = new Room(code, settings, this.data, lowest, this.timings, this.log);
     this.rooms.set(code, room);
     room.join(session, replyTo);
     this.log.info({ room: code, rooms: this.rooms.size }, "room created");
@@ -105,7 +112,7 @@ export class RoomManager {
       if (!room.dirty && now - (this.savedAt.get(room.code) ?? 0) < RESAVE_MS) continue;
       room.dirty = false;
       this.savedAt.set(room.code, now);
-      const copy = room.store(now);
+      const copy = room.store();
       this.queue(() => this.store.save(copy));
     }
   }
@@ -130,7 +137,7 @@ export class RoomManager {
         session.memberId = member.id;
         members.set(member.id, session);
       }
-      const room = new Room(data.code, data.settings, this.map, this.timings, this.log);
+      const room = new Room(data.code, data.settings, this.data, this.config.LOWEST_MIN_PLAYERS, this.timings, this.log);
       room.restore(data, members, now);
       if (room.isEmpty) continue;
       this.rooms.set(data.code, room);

@@ -16,7 +16,13 @@ export type ErrorCode =
   | "PLAYERS_NOT_READY"
   | "TOO_FAR"
   | "NOT_AVAILABLE"
-  | "DOORWAY_BLOCKED";
+  | "DOORWAY_BLOCKED"
+  | "DOOR_LOCKED"
+  | "NOT_ALLOWED"
+  | "NOT_ALIVE"
+  | "ON_COOLDOWN"
+  | "INVALID_TARGET"
+  | "ALREADY_VOTED";
 
 /** A request the server understood and refused. The message is safe to show to the player. */
 export class RequestError extends Error {

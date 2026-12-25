@@ -50,7 +50,7 @@ async function fillRoom(room: number): Promise<Walker[]> {
   for (let i = 0; i < perRoom; i++) {
     const client = await TestClient.connect(server, `load_${room}_${i}`, i);
     clients.push(client);
-    if (i === 0) code = await client.create({ maxPlayers: Math.max(2, perRoom), minPlayers: 2 });
+    if (i === 0) code = await client.create({ maxPlayers: Math.max(4, perRoom), minPlayers: 4 });
     else await client.join(code);
   }
   clients.slice(1).forEach((c) => c.send("PLAYER_READY"));
@@ -60,7 +60,7 @@ async function fillRoom(room: number): Promise<Walker[]> {
     clients.map(async (c) => {
       await c.next("MATCH_STARTING");
       c.send("MATCH_LOADED");
-      await c.next("MATCH_STARTED");
+      await c.next("MATCH_STARTED", 20_000);
     }),
   );
   const walkers = clients.map((client) => {

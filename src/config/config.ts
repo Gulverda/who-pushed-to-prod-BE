@@ -16,12 +16,18 @@ const schema = z.object({
   MAX_CONNECTIONS: int(1000, 1, 100_000),
   MAX_CONNECTIONS_PER_IP: int(24, 1, 10_000),
   RECONNECT_GRACE_SECONDS: int(60, 1, 3600),
-  DEFAULT_MIN_PLAYERS: int(2, 2, 10),
+  /** The lowest minimum a host may choose. Below 4 a match is only useful for trying things out. */
+  LOWEST_MIN_PLAYERS: int(4, 2, 10),
+  DEFAULT_MIN_PLAYERS: int(4, 2, 10),
   DEFAULT_MAX_PLAYERS: int(10, 2, 10),
   /** How long clients get to load the map before the match starts without them. */
   LOAD_TIMEOUT_MS: int(15_000, 100, 120_000),
+  /** How long everyone looks at their secret role before the match runs. */
+  ROLE_REVEAL_MS: int(7_000, 50, 60_000),
+  /** How long the result of a vote stays on screen. */
+  VOTE_RESULT_MS: int(7_000, 50, 60_000),
   /** How long the results stay on screen before the room returns to its lobby. */
-  RESULTS_MS: int(8_000, 100, 120_000),
+  RESULTS_MS: int(25_000, 100, 120_000),
 });
 
 export type Config = z.infer<typeof schema>;
@@ -35,6 +41,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   }
   if (parsed.data.DEFAULT_MIN_PLAYERS > parsed.data.DEFAULT_MAX_PLAYERS) {
     throw new Error("Invalid configuration:\n  DEFAULT_MIN_PLAYERS is larger than DEFAULT_MAX_PLAYERS");
+  }
+  if (parsed.data.DEFAULT_MIN_PLAYERS < parsed.data.LOWEST_MIN_PLAYERS) {
+    throw new Error("Invalid configuration:\n  DEFAULT_MIN_PLAYERS is smaller than LOWEST_MIN_PLAYERS");
   }
   return parsed.data;
 }

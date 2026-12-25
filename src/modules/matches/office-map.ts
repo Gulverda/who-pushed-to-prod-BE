@@ -20,6 +20,12 @@ export interface Region {
   cells: Rect;
 }
 
+/** A security camera and the part of the map its picture shows. */
+export interface Camera {
+  name: string;
+  view: Rect;
+}
+
 export interface Door {
   id: string;
   /** The strip that is solid while the door is closed. */
@@ -29,6 +35,8 @@ export interface Door {
 export interface MapObject {
   id: string;
   use: string;
+  /** Kind of terminal, such as "dev_computer", or "". */
+  station: string;
   area: Rect;
   roomId: string;
   /** For light switches: the room they control. */
@@ -44,8 +52,9 @@ interface RawMap {
   corridors: { id: string; name: string; rect: Quad }[];
   passages: Quad[];
   doors: { id: string; rect: Quad; facing: "front" | "side" }[];
-  props: { kind: string; at: [number, number]; id?: string; use?: string; room?: string }[];
+  props: { kind: string; at: [number, number]; id?: string; use?: string; station?: string; room?: string }[];
   spawns: [number, number][];
+  cameras: { name: string; at: [number, number] }[];
   badge_rooms: string[];
 }
 type RawCatalog = Record<string, { size: [number, number] | null }>;
@@ -57,6 +66,8 @@ const BODY_RADIUS = 9;
 const SWEEP_STEP = 4;
 /** scripts/gameplay/interactable.gd, plus a little for movement that is still on its way. */
 const REACH = 62 + 8;
+/** scripts/ui/cctv_panel.gd: a 960 x 540 picture at zoom 1.05, rounded up. */
+const CAMERA_VIEW = { w: 930, h: 530 };
 
 export const contains = (r: Rect, p: Point): boolean => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
 
@@ -73,6 +84,7 @@ export class OfficeMap {
   readonly objects = new Map<string, MapObject>();
   readonly badgeRooms: ReadonlySet<string>;
   readonly rooms: Region[];
+  readonly cameras: Camera[];
   private readonly regions: Region[];
   private readonly cell: number;
   private readonly width: number;
@@ -87,6 +99,10 @@ export class OfficeMap {
     this.floor = new Uint8Array(this.width * this.height);
     this.badgeRooms = new Set(raw.badge_rooms);
     this.spawns = raw.spawns.map((at) => this.point(at));
+    this.cameras = raw.cameras.map(({ name, at }) => {
+      const { x, y } = this.point(at);
+      return { name, view: { x: x - CAMERA_VIEW.w / 2, y: y - CAMERA_VIEW.h / 2, ...CAMERA_VIEW } };
+    });
     const region = (entry: { id: string; name: string; rect: Quad }): Region => ({ id: entry.id, name: entry.name, cells: this.rect(entry.rect) });
     this.rooms = raw.rooms.map(region);
     this.regions = [...this.rooms, ...raw.corridors.map(region)];
@@ -121,7 +137,7 @@ export class OfficeMap {
     const collider = side ? { x: r.x + r.w / 2 - 7, y: r.y, w: 14, h: r.h } : { x: r.x, y: r.y + r.h - 16, w: r.w, h: 14 };
     this.doors.set(raw.id, { id: raw.id, collider });
     const area = side ? { x: r.x - 0, y: r.y + 24, w: r.w, h: r.h - 48 } : { x: r.x + 24, y: r.y, w: r.w - 48, h: r.h };
-    this.objects.set(raw.id, { id: raw.id, use: "door", area, roomId: "", controls: "" });
+    this.objects.set(raw.id, { id: raw.id, use: "door", station: "", area, roomId: "", controls: "" });
   }
 
   private addProp(prop: RawMap["props"][number], catalog: RawCatalog): void {
@@ -132,12 +148,21 @@ export class OfficeMap {
     if (!prop.id || !prop.use) return;
     const area = foot ?? { x: at.x - 12, y: at.y - 4, w: 24, h: 6 };
     const roomId = this.regionAt({ x: area.x + area.w / 2, y: area.y + area.h / 2 + 4 })?.id ?? "";
-    this.objects.set(prop.id, { id: prop.id, use: prop.use, area, roomId, controls: prop.room ?? "" });
+    this.objects.set(prop.id, { id: prop.id, use: prop.use, station: prop.station ?? "", area, roomId, controls: prop.room ?? "" });
   }
 
   /** Room or corridor under a point, or null in doorways and walls. */
   regionAt(p: Point): Region | null {
     return this.regions.find((region) => contains(region.cells, p)) ?? null;
+  }
+
+  roomName(id: string): string {
+    return this.regions.find((region) => region.id === id)?.name ?? "";
+  }
+
+  /** A readable place for messages, also in doorways, which belong to no room. */
+  placeName(p: Point): string {
+    return this.regionAt(p)?.name ?? "a doorway";
   }
 
   isFloor(p: Point): boolean {
@@ -170,6 +195,16 @@ export class OfficeMap {
       if (this.isBlocked(p, doors)) return true;
     }
     return false;
+  }
+
+  /** True when no wall and no closed door is between two people. Furniture does not block the view. */
+  canSee(from: Point, to: Point, closedDoors: readonly Rect[]): boolean {
+    const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / SWEEP_STEP));
+    for (let i = 0; i <= steps; i++) {
+      const p = { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps + BODY_CENTER_Y };
+      if (!this.isFloor(p) || closedDoors.some((door) => contains(door, p))) return false;
+    }
+    return true;
   }
 
   /** Close enough, and in the same room: walls are thinner than arm's length. */

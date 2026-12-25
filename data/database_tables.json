@@ -1,0 +1,16 @@
+{
+  "tables": [
+    {"name": "deployments", "columns": ["id", "service", "deployed_at"], "sort_column": 2, "descending": false,
+     "query": "ORDER BY deployed_at ASC",
+     "rows": [["d-71", "payments", "08:05"], ["d-18", "search", "09:40"], ["d-93", "mail", "10:15"], ["d-24", "login", "11:55"], ["d-60", "website", "13:30"], ["d-37", "reports", "14:20"], ["d-52", "mobile-api", "16:45"], ["d-09", "backups", "17:59"]]},
+    {"name": "incidents", "columns": ["id", "summary", "severity"], "sort_column": 2, "descending": false,
+     "query": "ORDER BY severity ASC",
+     "rows": [["i-40", "coffee machine offline", 1], ["i-12", "production is down", 2], ["i-88", "login is slow", 3], ["i-31", "emails sent twice", 4], ["i-75", "wrong shade of blue", 5], ["i-26", "typo in footer", 6], ["i-54", "duck went missing", 7]]},
+    {"name": "customers", "columns": ["id", "name", "country"], "sort_column": 1, "descending": false,
+     "query": "ORDER BY name ASC",
+     "rows": [["c-83", "Amara", "Kenya"], ["c-17", "Bob", "Canada"], ["c-64", "Chidi", "Nigeria"], ["c-29", "Elena", "Spain"], ["c-90", "Giorgi", "Georgia"], ["c-45", "Mei", "Singapore"], ["c-08", "Noor", "Jordan"], ["c-71", "Tomas", "Czechia"]]},
+    {"name": "invoices", "columns": ["id", "customer", "amount"], "sort_column": 2, "descending": true,
+     "query": "ORDER BY amount DESC",
+     "rows": [["v-33", "Amara", 980], ["v-58", "Giorgi", 875], ["v-14", "Mei", 640], ["v-92", "Bob", 415], ["v-07", "Noor", 320], ["v-61", "Elena", 199], ["v-46", "Chidi", 85], ["v-20", "Tomas", 12]]}
+  ]
+}

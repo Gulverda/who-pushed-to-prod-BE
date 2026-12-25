@@ -45,8 +45,9 @@ test("four players move at once and everyone sees where the others end up", asyn
 });
 
 test("teleporting is undone for the cheater and never shown to others", async () => {
-  const [cheat, witness] = (await fillRoom(port, 2)) as [TestClient, TestClient];
-  await startMatch([cheat, witness]);
+  const everyone = await fillRoom(port, 4);
+  const [cheat, witness] = everyone as [TestClient, TestClient];
+  await startMatch(everyone);
   const start = own(cheat);
   cheat.send("PLAYER_MOVEMENT", { tick: 3, epoch: 0, x: start.x + 900, y: start.y });
   // Sent before the correction arrives, so it still carries the old epoch and must be ignored.
@@ -79,8 +80,9 @@ test("nobody can move before the match has started", async () => {
 });
 
 test("doors and lights change for everyone, but only from close by", async () => {
-  const [host, guest] = (await fillRoom(port, 2)) as [TestClient, TestClient];
-  await startMatch([host, guest]);
+  const everyone = await fillRoom(port, 4);
+  const [host, guest] = everyone as [TestClient, TestClient];
+  await startMatch(everyone);
   assert.equal(await guest.rejected("INTERACT_WITH_OBJECT", { objectId: "switch_meeting" }), "TOO_FAR");
   assert.equal(await guest.rejected("INTERACT_WITH_OBJECT", { objectId: "nonsense" }), "NOT_AVAILABLE");
   // From the first spawn point up along the left side of the room, then right to the switch.

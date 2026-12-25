@@ -1,5 +1,6 @@
 import { after } from "node:test";
 import { createApp, type App } from "../src/app.js";
+import type { RoomStore } from "../src/modules/storage/room-store.js";
 import { loadConfig } from "../src/config/config.js";
 import { TestClient } from "../tools/test-client.js";
 
@@ -8,9 +9,12 @@ export interface Running {
   port: number;
 }
 
+/** Lobby tests are fine with two players, and nobody wants to wait for the role reveal. */
+export const FAST = { LOWEST_MIN_PLAYERS: "2", DEFAULT_MIN_PLAYERS: "2", ROLE_REVEAL_MS: "60", VOTE_RESULT_MS: "60" };
+
 /** A real server on a free port. It stops by itself when the test file ends. */
-export async function startServer(env: Record<string, string> = {}): Promise<Running> {
-  const app = await createApp(loadConfig({ HOST: "127.0.0.1", PORT: "0", LOG_LEVEL: "silent", MAX_CONNECTIONS_PER_IP: "200", ...env }));
+export async function startServer(env: Record<string, string> = {}, store?: RoomStore): Promise<Running> {
+  const app = await createApp(loadConfig({ HOST: "127.0.0.1", PORT: "0", LOG_LEVEL: "silent", MAX_CONNECTIONS_PER_IP: "200", ...FAST, ...env }), store);
   const port = await app.start();
   after(() => app.stop().catch(() => undefined));
   return { app, port };

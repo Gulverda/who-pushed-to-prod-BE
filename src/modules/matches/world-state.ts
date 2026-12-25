@@ -1,33 +1,43 @@
-import type { LogEntry } from "../../networking/protocol.js";
 import { RequestError } from "../../shared/errors.js";
 import type { MapObject, OfficeMap, Point, Rect } from "./office-map.js";
 
 const DOOR_COOLDOWN_MS = 400;
 /** Someone who saw the door open a moment ago may still walk through. After this it is a wall. */
 const DOOR_GRACE_MS = 350;
-const LOG_LIMIT = 40;
 
 export interface WorldSnapshot {
   closedDoors: string[];
   darkRooms: string[];
+  lockedDoors: string[];
 }
 
-/** Doors, lights and the badge log: everything in the office that all players share. */
+export interface StoredWorld extends WorldSnapshot {
+  reopen: string[];
+}
+
+/** Doors and lights: everything in the office that all players share. */
 export class WorldState {
   private readonly closedAt = new Map<string, number>();
   private readonly dark = new Set<string>();
   private readonly doorReadyAt = new Map<string, number>();
-  private readonly log: { at: number; handle: string; room: string }[] = [];
+  /** Doors in a lockdown, and whether each was open before. */
+  private readonly locked = new Map<string, boolean>();
 
   constructor(private readonly map: OfficeMap) {}
 
   snapshot(): WorldSnapshot {
-    return { closedDoors: [...this.closedAt.keys()], darkRooms: [...this.dark] };
+    return { closedDoors: [...this.closedAt.keys()], darkRooms: [...this.dark], lockedDoors: [...this.locked.keys()] };
   }
 
-  restore(data: WorldSnapshot): void {
+  /** snapshot() plus what only the server needs: which locked doors open again afterwards. */
+  store(): StoredWorld {
+    return { ...this.snapshot(), reopen: [...this.locked].filter(([, open]) => open).map(([id]) => id) };
+  }
+
+  restore(data: StoredWorld): void {
     for (const id of data.closedDoors) if (this.map.doors.has(id)) this.closedAt.set(id, -Infinity);
     for (const id of data.darkRooms) this.dark.add(id);
+    for (const id of data.lockedDoors) this.locked.set(id, data.reopen.includes(id));
   }
 
   solidDoors(now: number): Rect[] {
@@ -41,6 +51,7 @@ export class WorldState {
 
   /** Returns the new state (true is open), or null when the door was used a moment ago. */
   toggleDoor(object: MapObject, people: Iterable<Point>, now: number): boolean | null {
+    if (this.locked.has(object.id)) throw new RequestError("DOOR_LOCKED", "Lockdown. This door will not move for now.");
     if (now < (this.doorReadyAt.get(object.id) ?? 0)) return null;
     const open = !this.closedAt.has(object.id);
     if (open) {
@@ -62,13 +73,28 @@ export class WorldState {
     return false;
   }
 
-  recordEntry(handle: string, room: string, now: number): void {
-    this.log.unshift({ at: now, handle, room });
-    this.log.length = Math.min(this.log.length, LOG_LIMIT);
+  /** Locks these doors. They close by themselves, see closeLocked(). */
+  lock(doorIds: readonly string[]): void {
+    for (const id of doorIds) this.locked.set(id, !this.closedAt.has(id));
   }
 
-  readLog(now: number): LogEntry[] {
-    return this.log.map((entry) => ({ secondsAgo: Math.floor((now - entry.at) / 1000), handle: entry.handle, room: entry.room }));
+  /** Closes every locked door that nobody stands in. Returns the ones that just closed. */
+  closeLocked(people: Iterable<Point>, now: number): string[] {
+    const crowd = [...people];
+    const closing = [...this.locked.keys()].filter((id) => {
+      const strip = this.map.doors.get(id)?.collider;
+      return strip && !this.closedAt.has(id) && !crowd.some((p) => isNear(strip, p));
+    });
+    for (const id of closing) this.closedAt.set(id, now);
+    return closing;
+  }
+
+  /** Ends a lockdown. Returns the doors that open again. */
+  unlock(doorIds: readonly string[]): string[] {
+    const opening = doorIds.filter((id) => this.locked.get(id) === true && this.closedAt.has(id));
+    for (const id of doorIds) this.locked.delete(id);
+    for (const id of opening) this.closedAt.delete(id);
+    return opening;
   }
 }
 
